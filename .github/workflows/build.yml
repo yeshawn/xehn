@@ -1,0 +1,64 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [xehn-android]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: xehn-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.10'
+          cache-dependency-path: engine/go.sum
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Build engine.aar
+        working-directory: engine
+        env:
+          GOTOOLCHAIN: go1.26.10
+          JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+        run: |
+          mkdir -p ../app/libs
+          gomobile bind -javapkg=com.xiaohe -target=android/arm64 -androidapi=24 -ldflags='-w -s' -tags=cmfa,with_gvisor -o ../app/libs/engine.aar ./
+
+      - name: Build APK
+        run: ./gradlew --console=plain :app:assembleDebug
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/*.apk out/
+          ls -lh out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xehn-apk
+          path: out/*.apk
+
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: xehn build ${{ github.run_number }}
+          files: out/*.apk
