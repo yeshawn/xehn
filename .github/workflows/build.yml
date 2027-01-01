@@ -42,7 +42,7 @@ jobs:
           gomobile bind -javapkg=com.xiaohe -target=android/arm64 -androidapi=24 -ldflags='-w -s' -tags=cmfa,with_gvisor -o ../app/libs/engine.aar ./
 
       - name: Build APK
-        run: ./gradlew --console=plain :app:assembleDebug
+        run: chmod +x gradlew && ./gradlew --console=plain :app:assembleDebug
 
       - name: Collect APK
         run: |
